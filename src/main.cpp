@@ -109,11 +109,11 @@ void setup() {
     }
 
     Serial.printf("I2S initialized (%u Hz, 16-bit stereo, Philips I2S).\n", GREETING_SAMPLE_RATE);
-    Serial.println("Looping voice clip: \"Salut les gueux, bienvenue au mariage, ca va etre trop de la balle !\"");
+    Serial.println("Looping voice clip: \"Je suis un vieux telephone sovietique...\"");
 }
 
 void loop() {
-    Serial.println("-> Playing: \"Salut les gueux, bienvenue au mariage, ca va etre trop de la balle !\"");
+    Serial.println("-> Playing: \"Je suis un vieux telephone sovietique, regardez ce que ce gros abruti me fait dire, wesh. Arretez tout ca haaaaaaaaaaa !\"");
     playClip(GREETING_PCM, GREETING_NUM_SAMPLES);
     playSilence(1500);
 }
