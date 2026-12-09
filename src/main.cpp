@@ -3,7 +3,7 @@
 #include "greeting_audio.h"
 
 // =============================================================================
-// ESP32-C6 SuperMini -> PCM5100 I2S DAC Voice Test
+// ESP32-C6 SuperMini -> PCM5100 I2S DAC Voice Test (8 kHz Vintage Telephone)
 // =============================================================================
 // Wiring (see docs/schematics-esp32-c6.md):
 //   ESP32-C6 5V    -> PCM5100 VIN
@@ -20,13 +20,18 @@ static constexpr gpio_num_t I2S_BCK_PIN  = GPIO_NUM_6; // Bit Clock (BCK)
 static constexpr gpio_num_t I2S_LRCK_PIN = GPIO_NUM_5; // Word Select (LRCK / WS)
 static constexpr gpio_num_t I2S_DIN_PIN  = GPIO_NUM_4; // Serial Data (DIN)
 
+// PCM5100 internal PLL (SCK=GND) needs BCK >= ~1 MHz, so we upsample 8 kHz
+// stored audio 4x on the fly to 32 kHz (BCK = 1.024 MHz) with zero extra flash.
+static constexpr uint32_t UPSAMPLE_FACTOR    = 4;
+static constexpr uint32_t I2S_OUTPUT_RATE_HZ = GREETING_SAMPLE_RATE * UPSAMPLE_FACTOR;
+
 static constexpr float  VOLUME_SCALE = 0.85f; // 0.0 to 1.0
 static constexpr size_t CHUNK_FRAMES = 256;
 
 static i2s_chan_handle_t tx_handle = nullptr;
 
 static void playSilence(uint32_t durationMs) {
-    const uint32_t totalFrames = (GREETING_SAMPLE_RATE * durationMs) / 1000;
+    const uint32_t totalFrames = (I2S_OUTPUT_RATE_HZ * durationMs) / 1000;
     int16_t zeros[CHUNK_FRAMES * 2] = {0};
 
     uint32_t writtenFrames = 0;
@@ -38,23 +43,34 @@ static void playSilence(uint32_t durationMs) {
     }
 }
 
+// Plays mono PCM with linear-interpolated upsampling to I2S_OUTPUT_RATE_HZ
 static void playClip(const int16_t* pcmMono, size_t numSamples) {
     int16_t buffer[CHUNK_FRAMES * 2]; // Interleaved Stereo (L, R)
+    size_t outCount = 0;
 
-    size_t idx = 0;
-    while (idx < numSamples) {
-        const size_t framesToWrite = min<size_t>(CHUNK_FRAMES, numSamples - idx);
+    for (size_t idx = 0; idx < numSamples; ++idx) {
+        const int32_t s0 = pcmMono[idx];
+        const int32_t s1 = (idx + 1 < numSamples) ? pcmMono[idx + 1] : 0;
 
-        for (size_t i = 0; i < framesToWrite; ++i) {
-            const int16_t sample = static_cast<int16_t>(pcmMono[idx + i] * VOLUME_SCALE);
-            // Duplicate mono voice to both Left (LROUT) and Right (ROUT)
-            buffer[i * 2]     = sample;
-            buffer[i * 2 + 1] = sample;
+        for (uint32_t step = 0; step < UPSAMPLE_FACTOR; ++step) {
+            const int32_t interp = s0 + ((s1 - s0) * static_cast<int32_t>(step)) / static_cast<int32_t>(UPSAMPLE_FACTOR);
+            const int16_t sample = static_cast<int16_t>(interp * VOLUME_SCALE);
+
+            buffer[outCount * 2]     = sample; // Left (LROUT)
+            buffer[outCount * 2 + 1] = sample; // Right (ROUT)
+            ++outCount;
+
+            if (outCount == CHUNK_FRAMES) {
+                size_t bytesWritten = 0;
+                i2s_channel_write(tx_handle, buffer, outCount * 2 * sizeof(int16_t), &bytesWritten, portMAX_DELAY);
+                outCount = 0;
+            }
         }
+    }
 
+    if (outCount > 0) {
         size_t bytesWritten = 0;
-        i2s_channel_write(tx_handle, buffer, framesToWrite * 2 * sizeof(int16_t), &bytesWritten, portMAX_DELAY);
-        idx += framesToWrite;
+        i2s_channel_write(tx_handle, buffer, outCount * 2 * sizeof(int16_t), &bytesWritten, portMAX_DELAY);
     }
 }
 
@@ -67,7 +83,7 @@ static bool initI2S() {
 
     // Standard Philips I2S (matches PCM5100 with FMT tied to GND)
     i2s_std_config_t std_cfg = {
-        .clk_cfg  = I2S_STD_CLK_DEFAULT_CONFIG(GREETING_SAMPLE_RATE),
+        .clk_cfg  = I2S_STD_CLK_DEFAULT_CONFIG(I2S_OUTPUT_RATE_HZ),
         .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
         .gpio_cfg = {
             .mclk = I2S_GPIO_UNUSED, // PCM5100 internal PLL used (SCK tied to GND)
@@ -99,7 +115,7 @@ static bool initI2S() {
 void setup() {
     Serial.begin(115200);
     delay(1000);
-    Serial.println("\n=== ESP32-C6 SuperMini -> PCM5100 Voice Test ===");
+    Serial.println("\n=== ESP32-C6 SuperMini -> PCM5100 Soviet Telephone Guestbook ===");
 
     if (!initI2S()) {
         Serial.println("Halting due to I2S initialization failure.");
@@ -108,12 +124,17 @@ void setup() {
         }
     }
 
-    Serial.printf("I2S initialized (%u Hz, 16-bit stereo, Philips I2S).\n", GREETING_SAMPLE_RATE);
-    Serial.println("Looping voice clip: \"Je suis un vieux telephone sovietique...\"");
+    Serial.printf(
+        "I2S initialized: source %u Hz -> output %u Hz (%ux upsampled, 16-bit stereo).\n",
+        GREETING_SAMPLE_RATE,
+        I2S_OUTPUT_RATE_HZ,
+        UPSAMPLE_FACTOR
+    );
+    Serial.println("Looping 102s Soviet telephone wedding monologue...");
 }
 
 void loop() {
-    Serial.println("-> Playing: \"Je suis un vieux telephone sovietique, regardez ce que ce gros abruti me fait dire, wesh. Arretez tout ca haaaaaaaaaaa !\"");
+    Serial.println("-> Playing: Soviet telephone 1978 wedding monologue (102.6s @ 8kHz)...");
     playClip(GREETING_PCM, GREETING_NUM_SAMPLES);
-    playSilence(1500);
+    playSilence(2000);
 }
