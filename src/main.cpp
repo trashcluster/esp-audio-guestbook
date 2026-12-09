@@ -25,7 +25,7 @@ static constexpr gpio_num_t I2S_DIN_PIN  = GPIO_NUM_4; // Serial Data (DIN)
 static constexpr uint32_t UPSAMPLE_FACTOR    = 4;
 static constexpr uint32_t I2S_OUTPUT_RATE_HZ = GREETING_SAMPLE_RATE * UPSAMPLE_FACTOR;
 
-static constexpr float  VOLUME_SCALE = 0.85f; // 0.0 to 1.0
+static constexpr float  VOLUME_SCALE = 1.0f; // Full-scale output (compressed audio)
 static constexpr size_t CHUNK_FRAMES = 256;
 
 static i2s_chan_handle_t tx_handle = nullptr;
