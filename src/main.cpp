@@ -1,9 +1,9 @@
 #include <Arduino.h>
 #include <driver/i2s_std.h>
-#include "salut_estelle_audio.h"
+#include "greeting_audio.h"
 
 // =============================================================================
-// ESP32-C6 SuperMini -> PCM5100 I2S DAC Voice Test ("Salut Estelle !")
+// ESP32-C6 SuperMini -> PCM5100 I2S DAC Voice Test
 // =============================================================================
 // Wiring (see docs/schematics-esp32-c6.md):
 //   ESP32-C6 5V    -> PCM5100 VIN
@@ -26,7 +26,7 @@ static constexpr size_t CHUNK_FRAMES = 256;
 static i2s_chan_handle_t tx_handle = nullptr;
 
 static void playSilence(uint32_t durationMs) {
-    const uint32_t totalFrames = (SALUT_ESTELLE_SAMPLE_RATE * durationMs) / 1000;
+    const uint32_t totalFrames = (GREETING_SAMPLE_RATE * durationMs) / 1000;
     int16_t zeros[CHUNK_FRAMES * 2] = {0};
 
     uint32_t writtenFrames = 0;
@@ -67,7 +67,7 @@ static bool initI2S() {
 
     // Standard Philips I2S (matches PCM5100 with FMT tied to GND)
     i2s_std_config_t std_cfg = {
-        .clk_cfg  = I2S_STD_CLK_DEFAULT_CONFIG(SALUT_ESTELLE_SAMPLE_RATE),
+        .clk_cfg  = I2S_STD_CLK_DEFAULT_CONFIG(GREETING_SAMPLE_RATE),
         .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
         .gpio_cfg = {
             .mclk = I2S_GPIO_UNUSED, // PCM5100 internal PLL used (SCK tied to GND)
@@ -108,12 +108,12 @@ void setup() {
         }
     }
 
-    Serial.printf("I2S initialized (%u Hz, 16-bit stereo, Philips I2S).\n", SALUT_ESTELLE_SAMPLE_RATE);
-    Serial.println("Looping voice clip: \"Salut Estelle !\"");
+    Serial.printf("I2S initialized (%u Hz, 16-bit stereo, Philips I2S).\n", GREETING_SAMPLE_RATE);
+    Serial.println("Looping voice clip: \"Salut les gueux, bienvenue au mariage, ca va etre trop de la balle !\"");
 }
 
 void loop() {
-    Serial.println("-> Playing: \"Salut Estelle !\"");
-    playClip(SALUT_ESTELLE_PCM, SALUT_ESTELLE_NUM_SAMPLES);
+    Serial.println("-> Playing: \"Salut les gueux, bienvenue au mariage, ca va etre trop de la balle !\"");
+    playClip(GREETING_PCM, GREETING_NUM_SAMPLES);
     playSilence(1500);
 }
