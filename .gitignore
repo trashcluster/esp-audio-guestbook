@@ -1,0 +1,22 @@
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# Arduino / Build artifacts
+build/
+*.bin
+*.elf
+*.map
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
+*~
+
+# Secrets & Environment
+.env
+.env.*
+secrets.h
